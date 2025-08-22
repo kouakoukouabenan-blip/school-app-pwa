@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pointage École</title>
+    <!-- Inclure Tailwind CSS pour un style moderne et réactif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Styles personnalisés pour la mise en page et l'esthétique */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .screen {
+            display: none;
+        }
+        .screen.active {
+            display: block;
+        }
+        .btn {
+            @apply px-6 py-3 rounded-lg font-semibold transition-colors duration-200;
+        }
+        .btn-primary {
+            @apply bg-blue-600 text-white hover:bg-blue-700 shadow-md;
+        }
+        .btn-secondary {
+            @apply bg-gray-200 text-gray-800 hover:bg-gray-300;
+        }
+        .btn-danger {
+            @apply bg-red-500 text-white hover:bg-red-600 shadow-md;
+        }
+        /* Style pour les tuiles du tableau de bord */
+        .dashboard-tile {
+            @apply flex flex-col items-center justify-center p-8 text-center rounded-xl bg-white shadow-lg transition-transform duration-300 hover:scale-105 cursor-pointer;
+        }
+        /* Style pour la vidéo du scanner */
+        #reader {
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        /* Style pour le sélecteur de date */
+        input[type="date"] {
+            @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors;
+        }
+        /* Style pour le tableau de données */
+        table {
+            @apply min-w-full divide-y divide-gray-200;
+        }
+        th, td {
+            @apply px-6 py-3 text-left text-sm font-medium text-gray-500 uppercase tracking-wider;
+        }
+        tr:nth-child(odd) {
+            background-color: #f9fafb;
+        }
+    </style>
+    <!-- Inclure les bibliothèques pour la génération et le scan de QR codes et pour les rapports Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- J'ai changé le CDN pour la bibliothèque html5-qrcode afin de résoudre l'erreur "ReferenceError" -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.9/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center py-12">
+
+    <!-- Conteneur principal de l'application -->
+    <div id="app" class="container mx-auto px-4">
+        
+        <!-- Écran de Connexion -->
+        <div id="login-screen" class="screen active max-w-sm mx-auto p-8 bg-white rounded-xl shadow-lg">
+            <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">Pointage École</h1>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="password" class="block text-gray-700 font-medium mb-2">Mot de passe</label>
+                    <input type="password" id="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Entrez le mot de passe" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Se connecter</button>
+                <p id="login-error" class="text-red-500 text-center mt-4 hidden">Mot de passe incorrect.</p>
+            </form>
+        </div>
+
+        <!-- Écran du Tableau de bord -->
+        <div id="dashboard-screen" class="screen">
+            <h1 class="text-4xl font-bold text-center mb-10 text-gray-800">Tableau de bord</h1>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div id="scan-worker-btn" class="dashboard-tile">
+                    <svg class="w-12 h-12 text-blue-600 mb-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
+                    <span class="font-bold text-lg">Scanner un travailleur</span>
+                </div>
+                <div id="manage-workers-btn" class="dashboard-tile">
+                    <svg class="w-12 h-12 text-blue-600 mb-4" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zm3.803 2.658c-.159-.115-.32-.23-.483-.346l-.004-.002-3.14-.078a.5.5 0 00-.472.202l-1.637 2.455-.385.578a.5.5 0 01-.84.002l-1.638-2.455a.5.5 0 00-.472-.202L3.68 8.44c-.163.116-.324.23-.483.346C.765 10.323.458 11.23.458 10s.307-.323 3.14-.078.694 1.137.999 1.58.583.876 1.41.876 1.107-.876 1.41-.876 1.107-.876 1.41-.876 1.107-.876 1.41-.876 1.107-.876 1.41-.876 1.107-.876 1.41-.876z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
+                    <span class="font-bold text-lg">Gérer les travailleurs</span>
+                </div>
+                <div id="generate-report-btn" class="dashboard-tile">
+                    <svg class="w-12 h-12 text-blue-600 mb-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 2a2 2 0 00-2 2v12a2 2 0 002 2h6a2 2 0 002-2V4a2 2 0 00-2-2H7zM5 4a1 1 0 011-1h6a1 1 0 011 1v12a1 1 0 01-1 1H6a1 1 0 01-1-1V4zM9 10a1 1 0 00-1 1v2a1 1 0 102 0v-2a1 1 0 00-1-1z" fill-rule="evenodd" clip-rule="evenodd"/></svg>
+                    <span class="font-bold text-lg">Générer un rapport</span>
+                </div>
+            </div>
+            <button id="logout-btn" class="btn btn-secondary mt-10 w-full">Déconnexion</button>
+        </div>
+
+        <!-- Écran de gestion des travailleurs -->
+        <div id="manage-workers-screen" class="screen">
+            <h1 class="text-4xl font-bold text-center mb-6 text-gray-800">Gérer les travailleurs</h1>
+            <button id="back-to-dashboard-btn" class="btn btn-secondary mb-6">&larr; Retour</button>
+            
+            <!-- Formulaire pour ajouter un travailleur -->
+            <div class="bg-white p-8 rounded-xl shadow-lg mb-8">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Ajouter un nouveau travailleur</h2>
+                <form id="worker-form">
+                    <input type="hidden" id="worker-id">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="worker-name" class="block text-gray-700">Nom complet</label>
+                            <input type="text" id="worker-name" class="w-full px-4 py-2 border rounded-lg" required>
+                        </div>
+                        <div>
+                            <label for="worker-contact" class="block text-gray-700">Contact</label>
+                            <input type="text" id="worker-contact" class="w-full px-4 py-2 border rounded-lg" required>
+                        </div>
+                    </div>
+                    <h3 class="font-semibold text-gray-700 mb-2">Horaires de travail (HH:mm)</h3>
+                    <div id="schedule-fields" class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+                        <!-- Les champs d'horaires seront ajoutés ici par JS -->
+                    </div>
+                    <button type="submit" class="btn btn-primary w-full" id="save-worker-btn">Ajouter le travailleur</button>
+                </form>
+            </div>
+            
+            <!-- Liste des travailleurs -->
+            <div class="bg-white p-8 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Liste des travailleurs</h2>
+                <div id="workers-list" class="space-y-4">
+                    <!-- Les travailleurs seront affichés ici par JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Écran du scanner de QR code -->
+        <div id="scan-screen" class="screen">
+            <h1 class="text-4xl font-bold text-center mb-6 text-gray-800">Scanner un travailleur</h1>
+            <button id="back-to-dashboard-from-scan-btn" class="btn btn-secondary mb-6">&larr; Retour</button>
+            <div class="bg-white p-8 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold text-center mb-4 text-gray-800">Veuillez scanner le QR code</h2>
+                <div id="reader-container" class="max-w-md mx-auto">
+                    <div id="reader"></div>
+                </div>
+                <div id="scan-message" class="text-center mt-6 text-lg font-medium"></div>
+            </div>
+        </div>
+
+        <!-- Écran de génération de rapport -->
+        <div id="report-screen" class="screen">
+            <h1 class="text-4xl font-bold text-center mb-6 text-gray-800">Générer un rapport</h1>
+            <button id="back-to-dashboard-from-report-btn" class="btn btn-secondary mb-6">&larr; Retour</button>
+            <div class="bg-white p-8 rounded-xl shadow-lg">
+                <div class="mb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label for="report-worker-select" class="block text-gray-700">Sélectionner un travailleur</label>
+                        <select id="report-worker-select" class="w-full px-4 py-2 border rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label for="report-period-select" class="block text-gray-700">Sélectionner une période</label>
+                        <select id="report-period-select" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="day">Aujourd'hui</option>
+                            <option value="week">Cette semaine</option>
+                            <option value="month">Ce mois</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="report-date-filter" class="block text-gray-700">Date de départ</label>
+                        <input type="date" id="report-date-filter">
+                    </div>
+                </div>
+                <button id="generate-report-btn-action" class="btn btn-primary w-full">Générer le rapport</button>
+                <div id="report-summary" class="mt-6">
+                    <!-- Résumé du rapport affiché ici -->
+                </div>
+                <div id="report-table-container" class="overflow-x-auto mt-6">
+                    <!-- Le tableau du rapport sera affiché ici -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Modale de message (remplace alert() et confirm()) -->
+        <div id="message-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden" role="dialog" aria-modal="true">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <div class="mt-3 text-center">
+                    <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title"></h3>
+                    <div class="mt-2 px-7 py-3">
+                        <p class="text-sm text-gray-500" id="modal-message"></p>
+                    </div>
+                    <div class="items-center px-4 py-3 flex justify-center space-x-4" id="modal-actions">
+                        <button id="modal-close-btn" class="btn btn-primary">Fermer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Logique JavaScript de l'application
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Variables et initialisation ---
+            const APP_PASSWORD = "admin"; // Mot de passe simple pour l'accès
+            const WORKERS_STORAGE_KEY = 'school_app_workers';
+            const ATTENDANCE_STORAGE_KEY = 'school_app_attendance';
+
+            const screens = document.querySelectorAll('.screen');
+            const showScreen = (id) => {
+                screens.forEach(screen => screen.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+            };
+
+            // Fonction pour afficher une modale de message ou de confirmation
+            const showMessageModal = (title, message, isConfirm = false, onConfirm = null) => {
+                document.getElementById('modal-title').innerText = title;
+                document.getElementById('modal-message').innerHTML = message;
+                const modalActions = document.getElementById('modal-actions');
+                modalActions.innerHTML = ''; // Réinitialiser les boutons
+
+                if (isConfirm) {
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.id = 'modal-confirm-btn';
+                    confirmBtn.className = 'btn btn-danger w-full sm:w-1/2';
+                    confirmBtn.innerText = 'Oui';
+                    confirmBtn.onclick = () => {
+                        onConfirm();
+                        hideMessageModal();
+                    };
+                    modalActions.appendChild(confirmBtn);
+
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.id = 'modal-cancel-btn';
+                    cancelBtn.className = 'btn btn-secondary w-full sm:w-1/2';
+                    cancelBtn.innerText = 'Non';
+                    cancelBtn.onclick = hideMessageModal;
+                    modalActions.appendChild(cancelBtn);
+                } else {
+                    const closeBtn = document.createElement('button');
+                    closeBtn.id = 'modal-close-btn';
+                    closeBtn.className = 'btn btn-primary w-full';
+                    closeBtn.innerText = 'Fermer';
+                    closeBtn.onclick = hideMessageModal;
+                    modalActions.appendChild(closeBtn);
+                }
+
+                document.getElementById('message-modal').classList.remove('hidden');
+            };
+
+            const hideMessageModal = () => {
+                document.getElementById('message-modal').classList.add('hidden');
+            };
+
+            // --- Logique de Connexion ---
+            const loginForm = document.getElementById('login-form');
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const password = document.getElementById('password').value;
+                if (password === APP_PASSWORD) {
+                    showScreen('dashboard-screen');
+                    localStorage.setItem('isAuthenticated', 'true');
+                } else {
+                    document.getElementById('login-error').classList.remove('hidden');
+                }
+            });
+
+            // --- Logique du Tableau de bord ---
+            document.getElementById('scan-worker-btn').addEventListener('click', () => {
+                showScreen('scan-screen');
+                startQrCodeScanner();
+            });
+            document.getElementById('manage-workers-btn').addEventListener('click', () => {
+                showScreen('manage-workers-screen');
+                renderWorkerForm();
+                renderWorkersList();
+            });
+            document.getElementById('generate-report-btn').addEventListener('click', () => {
+                showScreen('report-screen');
+                renderReportFilters();
+            });
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                localStorage.removeItem('isAuthenticated');
+                showScreen('login-screen');
+                document.getElementById('password').value = '';
+            });
+
+            // --- Fonctions utilitaires ---
+            const getWorkers = () => JSON.parse(localStorage.getItem(WORKERS_STORAGE_KEY)) || [];
+            const saveWorkers = (workers) => localStorage.setItem(WORKERS_STORAGE_KEY, JSON.stringify(workers));
+            const getAttendance = () => JSON.parse(localStorage.getItem(ATTENDANCE_STORAGE_KEY)) || {};
+            const saveAttendance = (attendance) => localStorage.setItem(ATTENDANCE_STORAGE_KEY, JSON.stringify(attendance));
+            const getNewId = () => Math.random().toString(36).substring(2, 9);
+            const getTodayDate = () => new Date().toISOString().split('T')[0];
+
+            // --- Logique de Gestion des travailleurs ---
+            const workerForm = document.getElementById('worker-form');
+            const workersListDiv = document.getElementById('workers-list');
+            const saveWorkerBtn = document.getElementById('save-worker-btn');
+
+            const renderWorkerForm = (worker = null) => {
+                document.getElementById('schedule-fields').innerHTML = `
+                    <div class="col-span-2 md:col-span-1">
+                        <label for="schedule-mon-arr" class="block text-gray-700">Lundi (Arrivée)</label>
+                        <input type="time" id="schedule-mon-arr" class="w-full px-4 py-2 border rounded-lg">
+                        <label for="schedule-mon-dep" class="block text-gray-700 mt-2">Lundi (Départ)</label>
+                        <input type="time" id="schedule-mon-dep" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div class="col-span-2 md:col-span-1">
+                        <label for="schedule-tue-arr" class="block text-gray-700">Mardi (Arrivée)</label>
+                        <input type="time" id="schedule-tue-arr" class="w-full px-4 py-2 border rounded-lg">
+                        <label for="schedule-tue-dep" class="block text-gray-700 mt-2">Mardi (Départ)</label>
+                        <input type="time" id="schedule-tue-dep" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div class="col-span-2 md:col-span-1">
+                        <label for="schedule-wed-arr" class="block text-gray-700">Mercredi (Arrivée)</label>
+                        <input type="time" id="schedule-wed-arr" class="w-full px-4 py-2 border rounded-lg">
+                        <label for="schedule-wed-dep" class="block text-gray-700 mt-2">Mercredi (Départ)</label>
+                        <input type="time" id="schedule-wed-dep" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div class="col-span-2 md:col-span-1">
+                        <label for="schedule-thu-arr" class="block text-gray-700">Jeudi (Arrivée)</label>
+                        <input type="time" id="schedule-thu-arr" class="w-full px-4 py-2 border rounded-lg">
+                        <label for="schedule-thu-dep" class="block text-gray-700 mt-2">Jeudi (Départ)</label>
+                        <input type="time" id="schedule-thu-dep" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div class="col-span-2 md:col-span-1">
+                        <label for="schedule-fri-arr" class="block text-gray-700">Vendredi (Arrivée)</label>
+                        <input type="time" id="schedule-fri-arr" class="w-full px-4 py-2 border rounded-lg">
+                        <label for="schedule-fri-dep" class="block text-gray-700 mt-2">Vendredi (Départ)</label>
+                        <input type="time" id="schedule-fri-dep" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                `;
+
+                if (worker) {
+                    document.getElementById('worker-id').value = worker.id;
+                    document.getElementById('worker-name').value = worker.name;
+                    document.getElementById('worker-contact').value = worker.contact;
+                    saveWorkerBtn.innerText = "Modifier le travailleur";
+                    Object.entries(worker.schedule).forEach(([day, times]) => {
+                        document.getElementById(`schedule-${day}-arr`).value = times.arrival;
+                        document.getElementById(`schedule-${day}-dep`).value = times.departure;
+                    });
+                } else {
+                    document.getElementById('worker-id').value = '';
+                    document.getElementById('worker-name').value = '';
+                    document.getElementById('worker-contact').value = '';
+                    saveWorkerBtn.innerText = "Ajouter le travailleur";
+                }
+            };
+
+            const renderWorkersList = () => {
+                const workers = getWorkers();
+                workersListDiv.innerHTML = '';
+                if (workers.length === 0) {
+                    workersListDiv.innerHTML = '<p class="text-center text-gray-500">Aucun travailleur enregistré.</p>';
+                    return;
+                }
+
+                workers.forEach(worker => {
+                    const workerDiv = document.createElement('div');
+                    workerDiv.className = "flex flex-col md:flex-row items-start md:items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200";
+                    workerDiv.innerHTML = `
+                        <div>
+                            <p class="font-semibold text-lg text-gray-800">${worker.name}</p>
+                            <p class="text-sm text-gray-600">Contact: ${worker.contact}</p>
+                        </div>
+                        <div class="mt-4 md:mt-0 flex space-x-2">
+                            <button class="btn-secondary text-sm px-3 py-1" onclick="editWorker('${worker.id}')">Modifier</button>
+                            <button class="btn-danger text-sm px-3 py-1" onclick="deleteWorker('${worker.id}')">Supprimer</button>
+                            <button class="btn-primary text-sm px-3 py-1" onclick="showQrCode('${worker.id}')">QR Code</button>
+                        </div>
+                    `;
+                    workersListDiv.appendChild(workerDiv);
+                });
+            };
+
+            workerForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                let workers = getWorkers();
+                const workerId = document.getElementById('worker-id').value;
+                const workerName = document.getElementById('worker-name').value;
+                const workerContact = document.getElementById('worker-contact').value;
+
+                const schedule = {
+                    mon: { arrival: document.getElementById('schedule-mon-arr').value, departure: document.getElementById('schedule-mon-dep').value },
+                    tue: { arrival: document.getElementById('schedule-tue-arr').value, departure: document.getElementById('schedule-tue-dep').value },
+                    wed: { arrival: document.getElementById('schedule-wed-arr').value, departure: document.getElementById('schedule-wed-dep').value },
+                    thu: { arrival: document.getElementById('schedule-thu-arr').value, departure: document.getElementById('schedule-thu-dep').value },
+                    fri: { arrival: document.getElementById('schedule-fri-arr').value, departure: document.getElementById('schedule-fri-dep').value }
+                };
+
+                if (workerId) {
+                    const workerIndex = workers.findIndex(w => w.id === workerId);
+                    if (workerIndex > -1) {
+                        workers[workerIndex] = { id: workerId, name: workerName, contact: workerContact, schedule: schedule };
+                    }
+                } else {
+                    const newWorker = { id: getNewId(), name: workerName, contact: workerContact, schedule: schedule };
+                    workers.push(newWorker);
+                }
+                saveWorkers(workers);
+                renderWorkerForm();
+                renderWorkersList();
+                showMessageModal("Succès", "Travailleur enregistré avec succès !");
+            });
+
+            window.editWorker = (id) => {
+                const workers = getWorkers();
+                const worker = workers.find(w => w.id === id);
+                if (worker) {
+                    renderWorkerForm(worker);
+                }
+            };
+
+            // J'ai remplacé `window.confirm()` par une modale personnalisée
+            window.deleteWorker = (id) => {
+                showMessageModal(
+                    "Confirmation",
+                    "Êtes-vous sûr de vouloir supprimer ce travailleur ?",
+                    true,
+                    () => {
+                        let workers = getWorkers();
+                        workers = workers.filter(w => w.id !== id);
+                        saveWorkers(workers);
+                        renderWorkersList();
+                        showMessageModal("Supprimé", "Travailleur supprimé.");
+                    }
+                );
+            };
+
+            window.showQrCode = (id) => {
+                const worker = getWorkers().find(w => w.id === id);
+                if (!worker) {
+                    showMessageModal("Erreur", "Travailleur introuvable.");
+                    return;
+                }
+                
+                const qrCodeData = JSON.stringify({ id: worker.id, name: worker.name });
+                const qrCodeCanvasId = `qrcode-${worker.id}`;
+                
+                // Crée un conteneur pour le QR code dans la modale
+                const modalMessage = document.getElementById('modal-message');
+                modalMessage.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <p>QR Code pour ${worker.name}</p>
+                        <div id="${qrCodeCanvasId}" class="mt-4 p-4 border rounded-lg bg-white"></div>
+                    </div>
+                `;
+                // J'ai mis à jour le bouton de la modale pour qu'il soit un lien de téléchargement
+                document.getElementById('modal-actions').innerHTML = `<a id="download-qr-btn" class="btn btn-primary w-full" href="#" download="qrcode-${worker.name}.png">Télécharger le QR Code</a>`;
+
+                const qrCodeContainer = document.getElementById(qrCodeCanvasId);
+                const qrCode = new QRCode(qrCodeContainer, {
+                    text: qrCodeData,
+                    width: 200,
+                    height: 200,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                // Attendre que la génération soit terminée pour l'URL de téléchargement
+                setTimeout(() => {
+                    const qrCodeImage = qrCodeContainer.querySelector('img');
+                    if (qrCodeImage) {
+                        document.getElementById('download-qr-btn').href = qrCodeImage.src;
+                    }
+                }, 100);
+
+                showMessageModal("QR Code", "");
+            };
+            
+            // Revenir au tableau de bord
+            document.getElementById('back-to-dashboard-btn').addEventListener('click', () => {
+                showScreen('dashboard-screen');
+            });
+            
+            // --- Logique du Scanner de QR code ---
+            const readerContainer = document.getElementById('reader');
+            let html5QrCode;
+
+            const startQrCodeScanner = () => {
+                // J'ai ajouté un log pour vérifier si l'objet est disponible
+                console.log("Html5QrcodeScanner is defined:", typeof Html5QrcodeScanner !== 'undefined');
+                if (typeof Html5QrcodeScanner !== 'undefined') {
+                    html5QrCode = new Html5QrcodeScanner(
+                        "reader", { fps: 10, qrbox: { width: 250, height: 250 } }, false
+                    );
+                    html5QrCode.render(onScanSuccess, onScanError);
+                } else {
+                    showMessageModal("Erreur de Scanner", "La bibliothèque du scanner n'a pas pu être chargée. Veuillez réessayer.");
+                }
+            };
+
+            const stopQrCodeScanner = () => {
+                if (html5QrCode && html5QrCode.stop) {
+                    html5QrCode.stop().then(() => {
+                        console.log("Scanner arrêté.");
+                    }).catch(err => {
+                        console.error("Erreur lors de l'arrêt du scanner:", err);
+                    });
+                }
+            };
+
+            const onScanSuccess = (decodedText, decodedResult) => {
+                stopQrCodeScanner();
+                try {
+                    const workerData = JSON.parse(decodedText);
+                    const workerId = workerData.id;
+                    const worker = getWorkers().find(w => w.id === workerId);
+
+                    if (!worker) {
+                        showMessageModal("Erreur", "QR code non reconnu.");
+                        return;
+                    }
+
+                    const attendance = getAttendance();
+                    const today = getTodayDate();
+                    
+                    if (!attendance[workerId]) {
+                        attendance[workerId] = [];
+                    }
+
+                    const todayRecords = attendance[workerId].filter(record => record.date === today);
+                    const lastRecord = todayRecords.length > 0 ? todayRecords[todayRecords.length - 1] : null;
+
+                    let type = '';
+                    if (!lastRecord || lastRecord.type === 'Départ') {
+                        type = 'Arrivée';
+                    } else {
+                        type = 'Départ';
+                    }
+
+                    const newRecord = {
+                        date: today,
+                        timestamp: new Date().toISOString(),
+                        type: type
+                    };
+                    attendance[workerId].push(newRecord);
+                    saveAttendance(attendance);
+
+                    showMessageModal("Pointage réussi !", `${worker.name} a pointé son ${type} à ${new Date().toLocaleTimeString()}.`);
+                    document.getElementById('scan-message').innerText = `Pointage réussi pour ${worker.name}. Type: ${type}`;
+
+                } catch (e) {
+                    showMessageModal("Erreur", "QR code invalide.");
+                    console.error("Erreur de décodage du QR code:", e);
+                }
+            };
+
+            const onScanError = (errorMessage) => {
+                // Gérer les erreurs de scan, par exemple si la caméra n'est pas accessible
+                console.error("Erreur de scan:", errorMessage);
+            };
+            
+            document.getElementById('back-to-dashboard-from-scan-btn').addEventListener('click', () => {
+                stopQrCodeScanner();
+                showScreen('dashboard-screen');
+            });
+
+            // --- Logique de Génération de rapport ---
+            const reportWorkerSelect = document.getElementById('report-worker-select');
+            const reportPeriodSelect = document.getElementById('report-period-select');
+            const reportDateFilter = document.getElementById('report-date-filter');
+            const generateReportBtn = document.getElementById('generate-report-btn-action');
+            const reportTableContainer = document.getElementById('report-table-container');
+
+            const renderReportFilters = () => {
+                const workers = getWorkers();
+                reportWorkerSelect.innerHTML = '<option value="all">Tous les travailleurs</option>';
+                workers.forEach(worker => {
+                    const option = document.createElement('option');
+                    option.value = worker.id;
+                    option.innerText = worker.name;
+                    reportWorkerSelect.appendChild(option);
+                });
+                // Définir la date par défaut sur aujourd'hui
+                reportDateFilter.value = getTodayDate();
+            };
+
+            generateReportBtn.addEventListener('click', () => {
+                const selectedWorkerId = reportWorkerSelect.value;
+                const selectedPeriod = reportPeriodSelect.value;
+                const selectedDate = reportDateFilter.value;
+                
+                const attendance = getAttendance();
+                const workers = getWorkers();
+                
+                let filteredData = [];
+                let reportTitle = "";
+
+                const getWorkerNameById = (id) => workers.find(w => w.id === id)?.name || "Inconnu";
+
+                // Logique de filtrage
+                const today = new Date(selectedDate);
+                const startOfWeek = new Date(today.setDate(today.getDate() - today.getDay() + 1)); // Lundi
+                const endOfWeek = new Date(today.setDate(today.getDate() - today.getDay() + 5)); // Vendredi
+                const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+                const attendanceRecords = Object.entries(attendance).flatMap(([workerId, records]) => 
+                    records.map(record => ({ ...record, workerId }))
+                );
+
+                if (selectedWorkerId !== "all") {
+                    reportTitle = `Rapport pour ${getWorkerNameById(selectedWorkerId)}`;
+                    filteredData = attendanceRecords.filter(rec => rec.workerId === selectedWorkerId);
+                } else {
+                    reportTitle = "Rapport pour tous les travailleurs";
+                    filteredData = attendanceRecords;
+                }
+                
+                if (selectedPeriod === "day") {
+                    filteredData = filteredData.filter(rec => rec.date === selectedDate);
+                    reportTitle += ` - ${selectedDate}`;
+                } else if (selectedPeriod === "week") {
+                    filteredData = filteredData.filter(rec => {
+                        const recDate = new Date(rec.date);
+                        return recDate >= startOfWeek && recDate <= endOfWeek;
+                    });
+                    reportTitle += ` - Semaine du ${startOfWeek.toLocaleDateString()} au ${endOfWeek.toLocaleDateString()}`;
+                } else if (selectedPeriod === "month") {
+                    filteredData = filteredData.filter(rec => {
+                        const recDate = new Date(rec.date);
+                        return recDate.getMonth() === startOfMonth.getMonth() && recDate.getFullYear() === startOfMonth.getFullYear();
+                    });
+                    reportTitle += ` - Mois de ${startOfMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`;
+                }
+
+                if (filteredData.length === 0) {
+                    reportTableContainer.innerHTML = '<p class="text-center text-gray-500">Aucune donnée de pointage pour cette période.</p>';
+                    return;
+                }
+
+                // Consolider les données
+                const consolidatedData = {};
+                filteredData.forEach(record => {
+                    const key = `${record.workerId}-${record.date}`;
+                    if (!consolidatedData[key]) {
+                        consolidatedData[key] = {
+                            'Nom du travailleur': getWorkerNameById(record.workerId),
+                            'Date': record.date,
+                            'Arrivée réelle': '',
+                            'Départ réel': ''
+                        };
+                    }
+                    if (record.type === 'Arrivée') {
+                        consolidatedData[key]['Arrivée réelle'] = new Date(record.timestamp).toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+                    } else if (record.type === 'Départ') {
+                        consolidatedData[key]['Départ réel'] = new Date(record.timestamp).toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+                    }
+                });
+
+                const reportData = Object.values(consolidatedData);
+                
+                // Créer le tableau HTML pour l'affichage
+                const tableHtml = `
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom du travailleur</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Arrivée réelle</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Départ réel</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${reportData.map(row => `
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">${row['Nom du travailleur']}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap">${row['Date']}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap">${row['Arrivée réelle']}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap">${row['Départ réel']}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                reportTableContainer.innerHTML = tableHtml;
+
+                // Générer et télécharger le fichier Excel
+                const ws = XLSX.utils.json_to_sheet(reportData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Rapport de Pointage");
+                XLSX.writeFile(wb, `Rapport_Pointage_${new Date().toISOString().split('T')[0]}.xlsx`);
+
+                showMessageModal("Rapport généré", "Le fichier Excel a été généré et téléchargé.");
+            });
+
+            // Revenir au tableau de bord
+            document.getElementById('back-to-dashboard-from-report-btn').addEventListener('click', () => {
+                showScreen('dashboard-screen');
+            });
+
+            // --- Vérification d'authentification initiale ---
+            if (localStorage.getItem('isAuthenticated') === 'true') {
+                showScreen('dashboard-screen');
+            } else {
+                showScreen('login-screen');
+            }
+        });
+    </script>
+</body>
+</html>
